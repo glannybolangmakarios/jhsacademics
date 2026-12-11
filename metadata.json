@@ -1,0 +1,6 @@
+{
+  "name": "Makarios Clearance",
+  "description": "Aplikasi monitoring Google Classroom untuk Sekolah Makarios (@sekolahmakarios.id) — Student Clearance, Teacher Grading Hub, dan Classroom Assignment Tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
