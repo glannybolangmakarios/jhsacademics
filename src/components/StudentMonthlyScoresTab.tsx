@@ -369,20 +369,29 @@ export const StudentMonthlyScoresTab: React.FC<StudentMonthlyScoresTabProps> = (
     return studentOptions[0]?.id || '';
   }, [isStudentAccount, selectedStudentId, studentOptions]);
 
-  // Active student's records (within selectedClass)
+  // Active student's ALL enrolled records across all subjects/courses
   const studentRecords = useMemo(() => {
     if (isStudentAccount) {
-      return classFilteredRecords
+      return baseScopeRecords
         .slice()
         .sort((a, b) => a.subjectName.localeCompare(b.subjectName));
     }
 
     if (!effectiveStudentId) return [];
-    return classFilteredRecords
-      .filter((r) => r.studentId === effectiveStudentId)
+    const selectedStudentObj = studentOptions.find(
+      (s) => s.id === effectiveStudentId
+    );
+    const targetEmail = selectedStudentObj?.email.trim().toLowerCase() || '';
+
+    return baseScopeRecords
+      .filter(
+        (r) =>
+          r.studentId === effectiveStudentId ||
+          (targetEmail && r.studentEmail.trim().toLowerCase() === targetEmail)
+      )
       .slice()
       .sort((a, b) => a.subjectName.localeCompare(b.subjectName));
-  }, [isStudentAccount, classFilteredRecords, effectiveStudentId]);
+  }, [isStudentAccount, baseScopeRecords, effectiveStudentId, studentOptions]);
 
   const activeStudentInfo = useMemo(() => {
     if (isStudentAccount) {
@@ -395,17 +404,17 @@ export const StudentMonthlyScoresTab: React.FC<StudentMonthlyScoresTabProps> = (
     };
   }, [isStudentAccount, user, studentOptions, effectiveStudentId]);
 
-  // All distinct YYYY-MM keys across classFilteredRecords (keeps class-wide months aligned)
+  // All distinct YYYY-MM keys across all accessible records so every subject month appears
   const allMonths = useMemo(() => {
     const set = new Set<string>();
-    for (const rec of classFilteredRecords) {
+    for (const rec of baseScopeRecords) {
       for (const a of rec.assignments) {
         const key = getMonthKey(a.dueTimestamp ?? a.creationTimestamp);
         if (key) set.add(key);
       }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [classFilteredRecords]);
+  }, [baseScopeRecords]);
 
   // Default start month: prefer July (-07) if present, otherwise earliest available month
   const defaultStartMonth = useMemo(() => {
@@ -467,8 +476,13 @@ export const StudentMonthlyScoresTab: React.FC<StudentMonthlyScoresTabProps> = (
     setIsBulkExporting(true);
     try {
       const payloads: StudentProgressiveScoreReportData[] = studentOptions.map((stu) => {
-        const stuRecs = classFilteredRecords
-          .filter((r) => r.studentId === stu.id)
+        const stuEmail = stu.email.trim().toLowerCase();
+        const stuRecs = baseScopeRecords
+          .filter(
+            (r) =>
+              r.studentId === stu.id ||
+              (stuEmail && r.studentEmail.trim().toLowerCase() === stuEmail)
+          )
           .slice()
           .sort((a, b) => a.subjectName.localeCompare(b.subjectName));
         return buildStudentReportPayload(
@@ -522,6 +536,7 @@ export const StudentMonthlyScoresTab: React.FC<StudentMonthlyScoresTabProps> = (
             <p className="text-xs text-slate-500 mt-0.5">
               {activeStudentInfo.name} · {activeStudentInfo.email}
               {selectedClass !== 'ALL' ? ` · Kelas ${selectedClass}` : ''}
+              {` · ${summaryStats.subjectRows.length} Mata Pelajaran`}
             </p>
           </div>
 
@@ -779,7 +794,9 @@ export const StudentMonthlyScoresTab: React.FC<StudentMonthlyScoresTabProps> = (
                           </p>
                           <p className="text-xs text-slate-500">
                             {row.primaryTeacherName}
-                            {selectedClass === 'ALL' && row.className
+                            {row.className &&
+                            row.className !== row.subjectName &&
+                            (selectedClass === 'ALL' || row.className !== selectedClass)
                               ? ` · ${row.className}`
                               : ''}
                           </p>
